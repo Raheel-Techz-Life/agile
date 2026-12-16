@@ -8,10 +8,14 @@ import { config } from '../config/index.js';
 import { User, Auction, Bid, FraudAssessment } from '../models/index.js';
 import { attachUser, requireAuth, requireAdmin, AuthedRequest } from '../middleware/auth.js';
 import { placeBid, closeIfExpired, closeAllExpired, cancelAuction, HttpError } from '../services/auctions.js';
+import { publish, stream, viewerCount } from '../services/events.js';
 
 export const router = Router();
 router.use(attachUser);
 const authLimiter = rateLimit({ windowMs: 15 * 60_000, limit: Number(process.env.AUTH_RATE_LIMIT ?? 20), standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts. Try again later.' } });
+// Per-user cap on bid attempts: stops scripts hammering an auction while leaving plenty of room for a real bidding war.
+const bidLimiter = rateLimit({ windowMs: 60_000, limit: Number(process.env.BID_RATE_LIMIT ?? 30), standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req: AuthedRequest) => req.user!.id, message: { error: 'You are bidding too fast. Wait a few seconds and try again.', code: 'RATE_LIMITED' } });
 const CATEGORIES = ['Electronics', 'Fashion', 'Home', 'Books', 'Collectibles', 'Vehicles', 'Other'] as const;
 const oid = (id: string) => { if (!isValidObjectId(id)) throw new HttpError(400, 'Invalid id.'); return id; };
 const publicUser = (u: any) => ({ id: String(u._id), name: u.name, role: u.role });
@@ -38,7 +42,7 @@ router.get('/auth/me', (req: AuthedRequest, res) => res.json({ user: req.user ??
 // ---- auctions
 const shape = (a: any) => ({ id: String(a._id), seller: a.seller?._id ? { id: String(a.seller._id), name: a.seller.name } : { id: String(a.seller) },
   title: a.title, description: a.description, category: a.category, startingPricePaise: a.startingPricePaise, currentPricePaise: a.currentPricePaise,
-  minIncrementPaise: a.minIncrementPaise, bidCount: a.bidCount, startTime: a.startTime, endTime: a.endTime, status: a.status,
+  minIncrementPaise: a.minIncrementPaise, bidCount: a.bidCount, leadingBidderId: a.leadingBidder ? String(a.leadingBidder._id ?? a.leadingBidder) : null, startTime: a.startTime, endTime: a.endTime, status: a.status,
   winner: a.winner?._id ? { id: String(a.winner._id), name: a.winner.name } : null, finalPricePaise: a.finalPricePaise });
 
 router.get('/auctions', async (req, res) => {
@@ -63,7 +67,8 @@ router.get('/auctions/:id', async (req, res) => {
   const a = await Auction.findById(String(req.params.id)).populate('seller', 'name').populate('winner', 'name');
   if (!a) throw new HttpError(404, 'Auction not found.');
   const bids = await Bid.find({ auction: a._id }).sort({ createdAt: -1 }).limit(200).populate('bidder', 'name');
-  res.json({ auction: shape(a), bids: bids.map((x: any) => ({ id: String(x._id), bidder: x.bidder?.name ?? 'Unknown', amountPaise: x.amountPaise, at: x.createdAt })),
+  res.json({ auction: shape(a), viewers: viewerCount(String(a._id)), serverTime: new Date(),
+    bids: bids.map((x: any) => ({ id: String(x._id), bidder: x.bidder?.name ?? 'Unknown', bidderId: String(x.bidder?._id ?? x.bidder), amountPaise: x.amountPaise, at: x.createdAt })),
     outcome: a.status === 'Ended' ? (a.bidCount > 0 ? { winner: shape(a).winner, finalPricePaise: a.finalPricePaise } : { winner: null, message: 'No bids were placed; no winner determined.' }) : null });
 });
 router.patch('/auctions/:id', requireAuth, async (req: AuthedRequest, res) => {
@@ -72,15 +77,25 @@ router.patch('/auctions/:id', requireAuth, async (req: AuthedRequest, res) => {
   if (!a) throw new HttpError(404, 'Auction not found.');
   if (String(a.seller) !== req.user!.id) throw new HttpError(403, 'Only the seller can edit this auction.');
   if (a.bidCount > 0 || a.status !== 'Active') throw new HttpError(409, 'Auction can no longer be edited.');
-  Object.assign(a, b); await a.save(); res.json({ auction: shape(a) });
+  Object.assign(a, b); await a.save();
+  publish({ type: 'updated', auctionId: String(a._id), title: a.title, description: a.description });
+  res.json({ auction: shape(a) });
 });
-router.post('/auctions/:id/bids', requireAuth, async (req: AuthedRequest, res) => {
+router.post('/auctions/:id/bids', requireAuth, bidLimiter, async (req: AuthedRequest, res) => {
   const b = z.object({ amountPaise: z.number().int().positive() }).strict().parse(req.body); // status/price from client are rejected by .strict()
   const key = req.header('Idempotency-Key')?.slice(0, 100);
-  const r = await placeBid({ auctionId: oid(String(req.params.id)), bidderId: req.user!.id, amountPaise: b.amountPaise, idempotencyKey: key });
+  const r = await placeBid({ auctionId: oid(String(req.params.id)), bidderId: req.user!.id, bidderName: req.user!.name, amountPaise: b.amountPaise, idempotencyKey: key });
   res.status(r.replayed ? 200 : 201).json({ bid: { id: String(r.bid._id), amountPaise: r.bid.amountPaise, at: r.bid.createdAt }, replayed: r.replayed,
     ...('extendedTo' in r && r.extendedTo ? { extendedTo: r.extendedTo } : {}) });
 });
+// ---- live updates (Server-Sent Events)
+router.get('/auctions/:id/events', async (req, res) => {
+  const id = oid(String(req.params.id));
+  if (!(await Auction.exists({ _id: id }))) throw new HttpError(404, 'Auction not found.');
+  stream(res, fn => res.on('close', fn), id);
+});
+router.get('/events', (req, res) => { stream(res, fn => res.on('close', fn)); });
+
 router.post('/auctions/:id/cancel', requireAuth, async (req: AuthedRequest, res) => {
   const a = await cancelAuction(oid(String(req.params.id)), req.user!.id);
   res.json({ auction: shape(a) });

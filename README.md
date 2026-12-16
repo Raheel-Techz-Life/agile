@@ -7,7 +7,10 @@ Academic MVP. Users register, list auctions, bid; an explainable detector flags 
 ## Features
 - Accounts with argon2id-hashed passwords and an httpOnly session cookie; rate-limited login/register.
 - List, search and filter auctions; seller can edit before the first bid, or **cancel** an auction that has no bids.
-- Server-validated bidding: atomic compare-and-set, minimum increment, idempotent retries (`Idempotency-Key`), no self-bids.
+- **Built for many bidders at once.** Each bid is one atomic compare-and-set that checks status, deadline, seller and price and, in the same write, moves the price, leader, count and (anti-sniping) the deadline. Two simultaneous bids can never both win, and an auction can never close between a late bid and its extension. Losing bids get `409` with `code` (`OUTBID`, `BID_TOO_LOW`, `AUCTION_CLOSED`) plus the live `currentPricePaise` and `minimumPaise`. Idempotent retries (`Idempotency-Key`), no self-bids, per-user bid rate limit (`BID_RATE_LIMIT`, default 30/min).
+- **Live rooms (Server-Sent Events).** Everyone watching a lot sees new bids, deadline extensions, the close and the winner instantly, plus how many people are watching. The catalogue and home page update prices live. If the stream drops, pages refetch on reconnect and fall back to polling.
+- **Bidder experience:** "You've been outbid" toast with a one-tap re-bid, quick-bid buttons (minimum / +1 / +4 steps), a guard against accidental extra zeros, the form disables itself the moment someone else raises the minimum, and a server-synced countdown that turns urgent in the final two minutes.
+- **House style:** an auction-catalogue look (Fraunces / Inter / IBM Plex Mono, self-hosted), lot numbers, a bid ledger, a dark bidding console, and a live ticker of open lots.
 - **Anti-sniping:** a bid in the final 2 minutes pushes the deadline out to now + 2 minutes (`ANTI_SNIPE_WINDOW_SEC`).
 - **My activity** on the dashboard: your listings, and every auction you bid on marked Leading / Outbid / You won.
 - Rule-based risk score (bid concentration, repetition, price escalation) with a plain-language explanation; admins review alerts.
@@ -44,11 +47,13 @@ scripts/   start-virtual-mongo.sh (Linux)
 | POST | `/auctions/:id/cancel` | seller | cancel an active auction with no bids |
 | POST | `/auctions/:id/bids` | signed in | place a bid (`Idempotency-Key` header optional); returns `extendedTo` when anti-sniping moved the deadline |
 | GET | `/me/activity` | signed in | my listings and my bids |
+| GET | `/auctions/:id/events` | anyone | SSE stream for one lot: `hello`, `bid`, `viewers`, `ended`, `cancelled`, `updated` |
+| GET | `/events` | anyone | SSE stream of `bid` / `ended` / `cancelled` for every lot |
 | GET | `/stats` | signed in | platform counts |
 | GET / PATCH | `/admin/alerts`, `/admin/alerts/:id` | admin | review flagged auctions |
 
 ## Tests
-- Server: `cd server && npm test` (Vitest + Supertest, 30 tests). Starts its own throwaway in-memory MongoDB, so no database setup is needed. To run against another server set `TEST_MONGO_URI` (the database in that URI is **dropped**).
+- Server: `cd server && npm test` (Vitest + Supertest, 38 tests including a concurrency suite). Starts its own throwaway in-memory MongoDB, so no database setup is needed. To run against another server set `TEST_MONGO_URI` (the database in that URI is **dropped**).
 - Client: `cd client && npm run build` (type check + production build).
 - CI: `.github/workflows/ci.yml` runs all three suites on every push and pull request.
 - Research: `cd research && python -m venv .venv && .venv/bin/pip install -r requirements.txt` (Windows: `.venv\Scripts\pip`), then `python generate_data.py && python evaluate.py && python -m pytest -q`.
@@ -59,4 +64,5 @@ See "NOT done / known gaps" in `docs/TEST_REPORT.md`. Key ones: no password rese
 
 ## Production notes
 - With `NODE_ENV=production` the API refuses to start unless `JWT_SECRET` is set and at least 32 characters; the session cookie is then `Secure`.
-- Behind a reverse proxy set `TRUST_PROXY=1` so rate limiting sees real client IPs.
+- Behind a reverse proxy set `TRUST_PROXY=1` so rate limiting sees real client IPs, and disable response buffering for `/api/v1/*/events` (the API already sends `X-Accel-Buffering: no` for nginx).
+- Live updates use an in-process event bus, so run **one** API instance; scaling out needs a shared bus (Redis pub/sub or MongoDB change streams). Concurrency guarantees assume real MongoDB (single-document atomic updates); FerretDB is fine for demos only.

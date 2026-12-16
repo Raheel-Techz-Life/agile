@@ -52,7 +52,7 @@ describe('bidding rules', () => {
   });
   it('2. rejects a bid below the minimum increment', async () => {
     const id = await newAuction(seller);
-    const r = await buyer.post(`${api}/auctions/${id}/bids`).send({ amountPaise: 105000 }); expect(r.status).toBe(409); expect(r.body.error).toMatch(/too low/i);
+    const r = await buyer.post(`${api}/auctions/${id}/bids`).send({ amountPaise: 105000 }); expect(r.status).toBe(409); expect(r.body).toMatchObject({ code: 'BID_TOO_LOW', currentPricePaise: 100000, minimumPaise: 110000 });
   });
   it('3. rejects an unauthenticated bid', async () => {
     const id = await newAuction(seller);

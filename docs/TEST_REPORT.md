@@ -1,5 +1,24 @@
 # Test report
 
+## Update 2026-12-16 (b): concurrency, live rooms, redesign
+| Suite | Command | Result |
+|---|---|---|
+| Server | `cd server && npm test` | **38 passed, 0 failed**, run 6× consecutively: 6/6 |
+| Type checks / client build | `tsc --noEmit`, `vite build` | clean / succeeds |
+
+**Bugs found and fixed in the bid engine (real races on MongoDB):**
+1. After every accepted bid the server re-derived price and leader from the bid log. With two bids in flight, that could briefly *lower* the cached price (the second bid's row wasn't written yet) and let a third, lower bid through. Fixed: the atomic compare-and-set is now the only writer of price/leader/count on the success path.
+2. Anti-sniping ran as a separate update after the bid. A closing sweep landing in between could end the auction without the extension. Fixed: the extension is part of the same atomic pipeline update (`$max` on `endTime`).
+3. Closing read the winner from the bid log, which could miss a bid accepted a moment before the close but not yet written. Fixed: the winner comes from the atomically claimed auction document.
+
+**New concurrency suite (`tests/concurrency.test.ts`, 8 tests):** 5 rounds of 8 bidders firing 48 bids at once (every response 201/409, never 500; price = highest bid; leader = its bidder; count = rows; accepted amounts always one step apart; every 409 carries the live minimum); 10 parallel requests with one Idempotency-Key → one bid; 20 rounds of cancel racing a bid → exactly one wins; 10 rounds of bids racing the closing sweep → winner is always the highest accepted bid; simultaneous last-second bids all extend the deadline; 20 parallel closers → one close; SSE: viewer counts, bid, end and cancel events reach every watcher and the marketplace stream.
+
+**Browser check (two users):** Mira watching a lot while Nisha and Kabir bid from the command line. Mira saw each bid arrive live (ledger row flash, price update, "You've been outbid" toast with a re-bid button), and her stale ₹86,000 entry was blocked in the form once Nisha's ₹86,000 arrived. She then bid the new minimum with a quick-bid button. Viewer counts rise and fall with connections. Redesigned home, catalogue and lot pages checked at 800 px and 1280 px wide.
+
+**Not covered:** bid rate limiter (disabled in tests); multi-instance deployment (single-process event bus by design); no automated browser tests.
+
+---
+
 ## Update 2026-12-16 (Windows 11, Node 24.19.0, Vitest 5.0.5, **real `mongod` via mongodb-memory-server**)
 | Suite | Command | Result |
 |---|---|---|

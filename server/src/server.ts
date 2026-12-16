@@ -10,7 +10,7 @@ if (config.jwtSecret === 'dev-only-change-me') console.warn('Warning: using the 
 await mongoose.connect(config.mongoUri);
 await Promise.all(Object.values(mongoose.models).map(m => m.syncIndexes()));
 await closeAllExpired(); // reconcile anything that expired while the server was down
-const sweep = setInterval(() => closeAllExpired().catch(e => console.error('closure sweep failed:', e.message)), 30_000);
+const sweep = setInterval(() => closeAllExpired().catch(e => console.error('closure sweep failed:', e.message)), 10_000); // auctions also close lazily on every read; this bounds how late an unwatched auction closes
 const server = createApp().listen(config.port, () => console.log(`BidShield API on :${config.port}`));
 
 /** Extra cleanup to run on shutdown (dev-memory registers the in-memory DB here). */

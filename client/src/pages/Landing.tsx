@@ -1,56 +1,74 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Eye, Gavel, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
-import { Card } from '../components/ui';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { api, duration, lotNo, rupees } from '../api';
+import { useEventStream, useFlash, useNow } from '../hooks/live';
+
+/** Live data for the whole page: every open lot, kept current by the marketplace event stream. */
+function useOpenLots() {
+  const [lots, setLots] = useState<any[] | null>(null);
+  const load = useCallback(() => { api('/auctions?status=Active').then(r => setLots(r.auctions)).catch(() => setLots([])); }, []);
+  useEffect(load, [load]);
+  const [fresh, flash] = useFlash();
+  useEventStream('/events', {
+    onOpen: load,
+    onEvent: e => {
+      if (e.type === 'bid') { setLots(l => l && l.map(a => a.id === e.auctionId && e.currentPricePaise >= a.currentPricePaise ? { ...a, currentPricePaise: e.currentPricePaise, bidCount: e.bidCount, endTime: e.endTime } : a)); flash(e.auctionId); }
+      if (e.type === 'ended' || e.type === 'cancelled') setLots(l => l && l.filter(a => a.id !== e.auctionId));
+    }
+  });
+  return { lots, fresh };
+}
 
 export default function Landing() {
-  return <div className="space-y-20 pb-10">
-    <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-6 py-16 text-white shadow-2xl shadow-slate-200 sm:px-12 lg:px-16">
-      <div className="absolute -right-24 -top-32 h-96 w-96 rounded-full bg-blue-500/20 blur-3xl" />
-      <div className="absolute -bottom-40 left-1/3 h-96 w-96 rounded-full bg-cyan-400/10 blur-3xl" />
-      <div className="relative grid items-center gap-12 lg:grid-cols-[1.05fr_.95fr]">
-        <div>
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-blue-200">
-            <Sparkles size={14} /> TRUSTED BIDDING, MADE SIMPLE
-          </div>
-          <h1 className="max-w-2xl text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl">Bid with confidence.<br /><span className="text-blue-400">Sell with clarity.</span></h1>
-          <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">A modern auction marketplace with server-checked bids and transparent signals that help people spot unusual activity.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/auctions" className="inline-flex items-center gap-2 rounded-xl bg-blue-500 px-5 py-3 font-semibold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-400">Explore marketplace <ArrowRight size={17} /></Link>
-            <Link to="/register" className="rounded-xl border border-white/20 bg-white/10 px-5 py-3 font-semibold text-white transition hover:bg-white/15">Start selling</Link>
-          </div>
-          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-300">
-            {['No hidden fees', 'Human-reviewed alerts', 'Secure by design'].map(text => <span key={text} className="inline-flex items-center gap-2"><CheckCircle2 size={16} className="text-cyan-300" />{text}</span>)}
-          </div>
+  const { lots, fresh } = useOpenLots(); const now = useNow(1000);
+  const featured = useMemo(() => lots?.filter(a => new Date(a.endTime).getTime() > now).sort((a, b) => new Date(a.endTime).getTime() - new Date(b.endTime).getTime())[0], [lots, now]);
+
+  return <div className="-mt-10 space-y-20 pb-6">
+    {/* ticker */}
+    {lots && lots.length > 0 && <div className="relative mx-[calc(50%-50vw)] overflow-hidden border-b border-slate-300 bg-ink py-2.5 text-paper" aria-label="Open lots">
+      <div className="ticker flex w-max gap-10 whitespace-nowrap">{[...lots, ...lots].map((a, i) =>
+        <Link key={`${a.id}-${i}`} to={`/auctions/${a.id}`} className={`eyebrow inline-flex items-center gap-3 rounded px-1 ${fresh.has(a.id) ? 'text-amber-300' : 'text-paper/80 hover:text-white'}`} aria-hidden={i >= lots.length}>
+          <span className="text-paper/40">{lotNo(a.id)}</span><span className="normal-case tracking-normal">{a.title}</span><span className="text-white">{rupees(a.currentPricePaise)}</span>
+          <span className="text-paper/40">· {duration(new Date(a.endTime).getTime() - now)}</span></Link>)}</div></div>}
+
+    {/* hero */}
+    <section className="!mt-14 grid items-end gap-12 lg:grid-cols-[1.15fr_.85fr]">
+      <div>
+        <p className="eyebrow text-lacquer">The online auction house with nothing to hide</p>
+        <h1 className="mt-5 text-6xl font-light leading-[0.95] tracking-tight sm:text-7xl lg:text-8xl">Every bid,<br /><em className="font-normal text-lacquer">accounted&nbsp;for.</em></h1>
+        <p className="mt-8 max-w-xl text-lg leading-8 text-slate-600">Bid alongside everyone else in real time. The server checks every offer against the live price, late bids buy the room extra time, and unusual patterns go to a person, not an algorithm, for review.</p>
+        <div className="mt-9 flex flex-wrap gap-3">
+          <Link to="/auctions" className="inline-flex items-center gap-2 rounded-md bg-ink px-5 py-3 font-medium text-paper transition hover:bg-slate-800">Browse the catalogue <ArrowRight size={17} /></Link>
+          <Link to="/register" className="rounded-md border border-slate-400 px-5 py-3 font-medium text-ink transition hover:border-ink">Consign an item</Link>
         </div>
-        <div className="relative mx-auto w-full max-w-md">
-          <div className="absolute -inset-4 rounded-3xl bg-blue-500/20 blur-2xl" />
-          <div className="relative rounded-2xl border border-white/15 bg-white/10 p-3 shadow-2xl backdrop-blur">
-            <div className="rounded-xl bg-white p-5 text-slate-900">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Live auction</p><p className="mt-1 font-bold">Vintage Leica M6</p></div>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">● Active</span>
-              </div>
-              <div className="my-6 flex items-end justify-between"><div><p className="text-sm text-slate-500">Current bid</p><p className="text-3xl font-bold tracking-tight">₹82,500</p></div><div className="text-right"><p className="text-sm text-slate-500">Ends in</p><p className="font-semibold text-blue-600">02h 18m</p></div></div>
-              <div className="mb-5 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-3/4 rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" /></div>
-              <div className="flex items-center justify-between text-xs text-slate-500"><span>14 bids</span><span className="inline-flex items-center gap-1 text-emerald-600"><ShieldCheck size={14} /> Bidding looks healthy</span></div>
-              <button className="mt-5 w-full rounded-lg bg-slate-900 py-2.5 text-sm font-semibold text-white">View auction</button>
-            </div>
+      </div>
+
+      {/* now on the block: the real lot closing soonest, live */}
+      <div className="relative">
+        <div className="absolute -left-3 -top-3 h-full w-full rounded-md border border-slate-300" aria-hidden />
+        {featured ? <Link to={`/auctions/${featured.id}`} className="group relative block rounded-md bg-ink p-6 text-paper shadow-xl shadow-slate-900/10">
+          <div className="flex items-center justify-between"><span className="eyebrow inline-flex items-center gap-2 text-emerald-300"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />On the block now</span><span className="eyebrow text-paper/40">{lotNo(featured.id)}</span></div>
+          <p className="mt-6 font-display text-3xl leading-tight">{featured.title}</p>
+          <p className="eyebrow mt-2 text-paper/50">{featured.category} · consigned by {featured.seller.name}</p>
+          <div className="mt-8 flex items-end justify-between gap-4 border-t border-paper/15 pt-5">
+            <div><p className="eyebrow text-paper/50">{featured.bidCount ? 'Current bid' : 'Opening at'}</p><p className={`mt-1 font-display text-4xl tabular-nums ${fresh.has(featured.id) ? 'pop' : ''}`} key={featured.currentPricePaise}>{rupees(featured.currentPricePaise)}</p></div>
+            <div className="text-right"><p className="eyebrow text-paper/50">Closes in</p><p className="mt-1 font-mono text-xl tabular-nums">{duration(new Date(featured.endTime).getTime() - now)}</p></div>
           </div>
-        </div>
+          <p className="mt-6 inline-flex items-center gap-1 text-sm text-paper/70 group-hover:text-white">{featured.bidCount} bid{featured.bidCount === 1 ? '' : 's'} so far · Join the room <ArrowUpRight size={15} /></p>
+        </Link>
+        : <div className="relative rounded-md bg-ink p-6 text-paper"><p className="eyebrow text-paper/50">On the block</p><p className="mt-6 font-display text-3xl">{lots ? 'Nothing open right now.' : 'Opening the room…'}</p>
+            {lots && <Link to="/register" className="mt-6 inline-block text-sm text-paper/70 underline">Be the first to consign</Link>}</div>}
       </div>
     </section>
 
-    <section className="grid gap-8 sm:grid-cols-3">
-      <div><p className="text-3xl font-bold text-slate-900">100%</p><p className="mt-1 text-sm text-slate-500">Server-validated bids</p></div>
-      <div><p className="text-3xl font-bold text-slate-900">3 signals</p><p className="mt-1 text-sm text-slate-500">Explainable risk detection</p></div>
-      <div><p className="text-3xl font-bold text-slate-900">0 bans</p><p className="mt-1 text-sm text-slate-500">Humans always make the call</p></div>
-    </section>
-
-    <section>
-      <div className="mx-auto max-w-2xl text-center"><p className="text-sm font-bold uppercase tracking-widest text-blue-600">Built for trust</p><h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900">The good kind of auction excitement</h2><p className="mt-3 text-slate-600">Everything you need to participate confidently, without turning a risk score into a verdict.</p></div>
-      <div className="mt-10 grid gap-5 sm:grid-cols-3">
-        {[[Gavel, 'Server-checked bids', 'Every bid is validated against live auction state. Prices and deadlines are never trusted from the browser.'], [TrendingUp, 'Explainable signals', 'Concentration, repetition, and price escalation become a plain-language score.'], [Eye, 'Humans decide', 'Alerts go to an administrator. Nothing is banned or invalidated automatically.']].map(([I, t, d]: any) =>
-          <Card key={t} className="border-slate-200/80 p-6 transition hover:-translate-y-1 hover:shadow-lg"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><I size={22} aria-hidden /></div><h2 className="mt-5 font-semibold text-slate-900">{t}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{d}</p></Card>)}
+    {/* house rules */}
+    <section className="border-t border-slate-300 pt-10">
+      <div className="grid gap-10 sm:grid-cols-3">
+        {[['I', 'One price, one winner', 'Each bid is checked against the live price in a single atomic step. When two people bid at the same moment, exactly one is accepted and the other sees the new minimum instantly.'],
+          ['II', 'No sniping', 'A bid in the last two minutes extends the close, so the room always gets a fair chance to answer. Everyone watching sees it happen live.'],
+          ['III', 'People make the call', 'Three plain signals (concentration, repetition, escalation) can flag a lot for review. A flag is a question for a human, never an automatic ban.']].map(([n, t, d]) =>
+          <div key={n}><p className="font-display text-5xl font-light italic text-lacquer">{n}</p><h2 className="mt-4 text-2xl">{t}</h2><p className="mt-3 leading-7 text-slate-600">{d}</p></div>)}
       </div>
     </section>
   </div>;

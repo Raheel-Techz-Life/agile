@@ -1,5 +1,73 @@
+@import "@fontsource-variable/fraunces/opsz.css";
+@import "@fontsource-variable/fraunces/opsz-italic.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 @import "tailwindcss";
-@theme { --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif; --color-brand-600: #1d4ed8; --color-brand-700: #1e40af; }
-@layer base {
-  body { background: #f8fafc; color: #0f172a; }
+
+/* BidShield house style: an auction-catalogue look. Warm paper, ink, and one lacquer-red accent.
+   The slate and blue scales are re-tuned here so every existing utility picks up the palette. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  --color-paper: #f4efe6;
+  --color-card: #fffdf8;
+  --color-ink: #1d1a15;
+  --color-lacquer: #b3361f;
+  --color-lacquer-dark: #8c2814;
+  --color-brass: #a07a2c;
+
+  --color-brand-600: #b3361f;
+  --color-brand-700: #8c2814;
+
+  --color-slate-50: #faf7f1;
+  --color-slate-100: #f1ebe0;
+  --color-slate-200: #e4dbcb;
+  --color-slate-300: #d0c3ae;
+  --color-slate-400: #a69985;
+  --color-slate-500: #7b705e;
+  --color-slate-600: #5d5445;
+  --color-slate-700: #453e33;
+  --color-slate-800: #2e2922;
+  --color-slate-900: #1d1a15;
+  --color-slate-950: #14110d;
+
+  --color-blue-50: #fbefea;
+  --color-blue-100: #f6dcd3;
+  --color-blue-200: #efc2b4;
+  --color-blue-400: #d9654c;
+  --color-blue-500: #c4462d;
+  --color-blue-600: #b3361f;
+  --color-blue-700: #8c2814;
 }
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    /* faint paper grain */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");
+  }
+  h1, h2, h3 { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.01em; }
+  ::selection { background: #f0c9bd; }
+}
+
+@utility eyebrow { font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.14em; text-transform: uppercase; }
+@utility rule-dotted { background-image: radial-gradient(currentColor 1px, transparent 1.2px); background-size: 6px 3px; background-repeat: repeat-x; background-position: bottom; }
+
+/* live-update feedback */
+@keyframes flash { from { background-color: #f6dc8f; } to { background-color: transparent; } }
+.flash { animation: flash 1.6s ease-out; }
+@keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.06); color: #d9654c; } 100% { transform: scale(1); } }
+.pop { display: inline-block; animation: pop .55s ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.toast-in { animation: toast-in .2s ease-out; }
+@keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+.skeleton { background: linear-gradient(90deg, #e4dbcb 25%, #f1ebe0 50%, #e4dbcb 75%); background-size: 800px 100%; animation: shimmer 1.4s infinite linear; border-radius: .375rem; }
+@keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.ticker { animation: ticker 60s linear infinite; }
+.ticker:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .flash, .pop, .toast-in, .skeleton, .ticker { animation: none; } }
