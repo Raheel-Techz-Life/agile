@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+research/.venv/
+research/__pycache__/
+.pytest_cache/
+vmongo/
+*.log

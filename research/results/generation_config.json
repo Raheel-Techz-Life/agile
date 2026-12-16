@@ -1,0 +1,34 @@
+{
+  "seed": 42,
+  "n": 800,
+  "scenarios": {
+    "normal": [
+      0.58,
+      0
+    ],
+    "normal_bidding_war": [
+      0.14,
+      0
+    ],
+    "normal_collectible": [
+      0.08,
+      0
+    ],
+    "shill_concentration": [
+      0.08,
+      1
+    ],
+    "rapid_repeat": [
+      0.06,
+      1
+    ],
+    "price_inflation": [
+      0.04,
+      1
+    ],
+    "subtle_shill": [
+      0.02,
+      1
+    ]
+  }
+}

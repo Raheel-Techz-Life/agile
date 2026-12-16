@@ -1,0 +1,8 @@
+scenario,n,flagged,flag_rate
+normal,478,0,0.0
+normal_bidding_war,101,0,0.0
+normal_collectible,64,0,0.0
+price_inflation,37,7,0.1891891891891892
+rapid_repeat,36,5,0.1388888888888889
+shill_concentration,67,5,0.07462686567164178
+subtle_shill,17,0,0.0
