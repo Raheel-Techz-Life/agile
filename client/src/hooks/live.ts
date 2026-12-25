@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { apiMode } from '../api';
 
 export type LiveStatus = 'connecting' | 'live' | 'offline';
 const TYPES = ['hello', 'bid', 'ended', 'cancelled', 'updated', 'viewers'];
@@ -11,16 +12,34 @@ export function useEventStream(path: string | null, handlers: { onEvent: (e: any
   const [status, setStatus] = useState<LiveStatus>('connecting');
   const h = useRef(handlers); h.current = handlers;
   useEffect(() => {
-    if (!path || typeof EventSource === 'undefined') { setStatus('offline'); return; }
+    if (!path) { setStatus('offline'); return; }
     setStatus('connecting');
-    const es = new EventSource(`/api/v1${path}`, { withCredentials: true });
-    es.onopen = () => { setStatus('live'); h.current.onOpen?.(); };
-    es.onerror = () => setStatus(es.readyState === EventSource.CLOSED ? 'offline' : 'connecting');
-    const fn = (ev: MessageEvent) => { try { h.current.onEvent(JSON.parse(ev.data)); } catch { /* ignore malformed */ } };
-    TYPES.forEach(t => es.addEventListener(t, fn as EventListener));
-    return () => es.close();
+    let gone = false, stop = () => {};
+    const connect = async () => {
+      if (await apiMode() === 'demo') {
+        const { demoStream } = await import('../demo/engine'); if (gone) return;
+        stop = demoStream(path, e => h.current.onEvent(e)); setStatus('live'); h.current.onOpen?.(); return;
+      }
+      if (gone) return;
+      if (typeof EventSource === 'undefined') { setStatus('offline'); return; }
+      const es = new EventSource(`/api/v1${path}`, { withCredentials: true });
+      es.onopen = () => { setStatus('live'); h.current.onOpen?.(); };
+      es.onerror = () => setStatus(es.readyState === EventSource.CLOSED ? 'offline' : 'connecting');
+      const fn = (ev: MessageEvent) => { try { h.current.onEvent(JSON.parse(ev.data)); } catch { /* ignore malformed */ } };
+      TYPES.forEach(t => es.addEventListener(t, fn as EventListener));
+      stop = () => es.close();
+    };
+    connect();
+    return () => { gone = true; stop(); };
   }, [path]);
   return status;
+}
+
+/** True once we know the site is running on its own, without the API. */
+export function useDemo() {
+  const [demo, setDemo] = useState(false);
+  useEffect(() => { apiMode().then(m => setDemo(m === 'demo')); }, []);
+  return demo;
 }
 
 /** Re-renders every `ms` and returns the current time (ms). */

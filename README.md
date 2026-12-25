@@ -17,6 +17,15 @@ Academic MVP. Users register, list auctions, bid; an explainable detector flags 
 
 **Stack:** React + TypeScript + Vite + Tailwind (client) · Node + Express 5 + TypeScript + Mongoose (server) · MongoDB-compatible DB · Vitest + Supertest · Python/Pandas/NumPy/Matplotlib (research).
 
+## Hosted demo (no server or database)
+
+If the site is hosted without the API (for example on Vercel), it switches to a built-in demo: sample lots, simulated bidders, and bids saved in the visitor's browser. Sign in from the login page as Mira, Kabir or Admin. Open two tabs of one browser to bid against yourself. "Reset demo" in the footer starts again.
+
+- When the API answers, the demo code is never loaded. A server error shows as an error, not as sample data.
+- Build with `VITE_DEMO=off` to disable the demo, or `VITE_DEMO=on` to force it.
+- The demo runs in the browser, so it is not secure or shared between devices. The bidding guarantees and tests described here apply to the real server.
+- `vercel.json` and `client/public/_redirects` make direct links such as `/auctions` work.
+
 ## Layout
 ```
 client/    React app (Vite dev server proxies /api to :4000)

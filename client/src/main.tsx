@@ -6,6 +6,7 @@ import './index.css';
 import { AuthProvider, useAuth } from './auth';
 import { ToastProvider } from './components/toast';
 import { Button, Spinner } from './components/ui';
+import { useDemo } from './hooks/live';
 import Landing from './pages/Landing';
 import { Login, Register } from './pages/AuthPages';
 import Marketplace from './pages/Marketplace';
@@ -16,7 +17,8 @@ import Admin from './pages/Admin';
 import NotFound from './pages/NotFound';
 
 function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout } = useAuth(); const demo = useDemo();
+  const reset = async () => { if (!confirm('Start again with fresh sample lots? Your demo bids will be cleared.')) return; (await import('./demo/engine')).resetDemo(); location.assign('/'); };
   const link = ({ isActive }: { isActive: boolean }) => `eyebrow border-b py-1 transition ${isActive ? 'border-lacquer text-ink' : 'border-transparent text-slate-500 hover:text-ink'}`;
   return (<div className="flex min-h-screen flex-col">
     <header className="sticky top-0 z-40 border-b border-slate-300 bg-paper/90 backdrop-blur"><nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3" aria-label="Main">
@@ -33,7 +35,8 @@ function Layout() {
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10"><Outlet /></main>
     <footer className="border-t border-slate-300"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6">
       <span className="font-display italic text-slate-600">BidShield</span>
-      <span className="eyebrow text-slate-500">Academic prototype · Risk scores are warnings for human review, not proof of fraud</span></div></footer>
+      <span className="eyebrow text-slate-500">Academic prototype · Risk scores are warnings for human review, not proof of fraud</span>
+      {demo && <p className="w-full text-xs text-slate-500">Demo mode: sample lots and simulated bidders. Your bids are saved in this browser only. <button onClick={reset} className="text-lacquer underline">Reset demo</button></p>}</div></footer>
   </div>);
 }
 function Protected({ admin, children }: { admin?: boolean; children: React.ReactElement }) {

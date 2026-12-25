@@ -1,5 +1,22 @@
 export class ApiError extends Error { constructor(public status: number, message: string, public details?: string[], public data: any = {}) { super(message); } }
+type Mode = 'server' | 'demo';
+let mode: Promise<Mode> | null = null;
+/**
+ * Is our API there? It always answers /auth/me with JSON, so anything else (a static host's 404 page or index.html) means the
+ * site is hosted on its own and the in-browser demo takes over. VITE_DEMO=on forces the demo, VITE_DEMO=off disables it.
+ */
+export const apiMode = () => mode ??= (async (): Promise<Mode> => {
+  if (import.meta.env.VITE_DEMO === 'on') return 'demo';
+  if (import.meta.env.VITE_DEMO === 'off') return 'server';
+  try {
+    const r = await fetch('/api/v1/auth/me', { credentials: 'include' });
+    if (r.status >= 500) { mode = null; return 'server'; } // a real API that is down must show an error, never sample data
+    const d = await r.json().catch(() => null);
+    return d && ('user' in d || typeof d.error === 'string') ? 'server' : 'demo';
+  } catch { mode = null; return 'server'; } // no network at all: report the error and check again next time
+})();
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
+  if (await apiMode() === 'demo') return (await import('./demo/engine')).demoApi(path, opts) as Promise<T>;
   const r = await fetch(`/api/v1${path}`, { method: opts.method ?? 'GET', credentials: 'include',
     headers: { ...(opts.body ? { 'Content-Type': 'application/json' } : {}), ...opts.headers }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const data = await r.json().catch(() => ({}));
