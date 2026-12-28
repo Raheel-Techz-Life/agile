@@ -96,12 +96,21 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           TOKEN: ${{ github.token }}
+        shell: bash # turns on pipefail, so a failed push is not hidden by tee
         run: |
+          push() { # registry uploads can fail briefly, so try three times
+            for attempt in 1 2 3; do
+              if docker push "$1" 2>&1 | tee push.log; then return 0; fi
+              echo "::warning::Push of $1 failed (attempt $attempt): $(tail -n 1 push.log)"
+              sleep $((attempt * 10))
+            done
+            return 1
+          }
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           for name in api web; do
             docker tag "$IMAGE_PREFIX-$name:$IMAGE_TAG" "$IMAGE_PREFIX-$name:latest"
-            docker push "$IMAGE_PREFIX-$name:$IMAGE_TAG"
-            docker push "$IMAGE_PREFIX-$name:latest"
+            push "$IMAGE_PREFIX-$name:$IMAGE_TAG"
+            push "$IMAGE_PREFIX-$name:latest"
           done
 
   # ---- Report the result on main back to Jira

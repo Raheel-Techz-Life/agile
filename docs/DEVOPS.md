@@ -19,7 +19,7 @@ Jira item BID-12 ──> branch / pull request "BID-12 ..." ──> CI checks �
 | Build, test, dependency audit | GitHub Actions | `.github/workflows/ci.yml` |
 | Package | Docker, Docker Compose | `server/Dockerfile`, `client/Dockerfile`, `docker-compose.yml` |
 | Verify | Smoke test over HTTP | `scripts/smoke.mjs` |
-| Publish | GitHub Container Registry | `ghcr.io/raheel-techz-life/se-api`, `se-web`, tagged with the commit |
+| Publish | GitHub Container Registry | `ghcr.io/raheel-techz-life/agile-api`, `agile-web`, tagged with the commit |
 | Release | GitHub environment approval, Vercel | `release` job |
 | Updates | Dependabot | `.github/dependabot.yml` |
 
@@ -60,7 +60,7 @@ node scripts/smoke.mjs
 ```
 The site is at http://localhost:8080. The smoke test adds two users and one auction. `docker compose down` stops it; adding `--volumes` also deletes the database.
 
-To run published images instead of building, set `IMAGE_PREFIX=ghcr.io/raheel-techz-life/se` and `IMAGE_TAG` to a commit, then `docker compose up --no-build --wait`.
+To run published images instead of building, set `IMAGE_PREFIX=ghcr.io/raheel-techz-life/agile` and `IMAGE_TAG` to a commit, then `docker compose up --no-build --wait`.
 
 On a real host, put HTTPS in front and set `CLIENT_ORIGIN` to the public address: the session cookie is `Secure`, so sign-in over plain HTTP works only on localhost. The bundled nginx uses the address that connects to it as the client address for rate limiting, so behind another proxy that needs adjusting.
 

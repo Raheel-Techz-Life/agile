@@ -1,6 +1,6 @@
 # BidShield: Online Auction Platform with Rule-Based Suspicious-Bidding Detection
 
-[![CI](https://github.com/Raheel-Techz-Life/SE/actions/workflows/ci.yml/badge.svg)](https://github.com/Raheel-Techz-Life/SE/actions/workflows/ci.yml)
+[![CI](https://github.com/Raheel-Techz-Life/agile/actions/workflows/ci.yml/badge.svg)](https://github.com/Raheel-Techz-Life/agile/actions/workflows/ci.yml)
 
 Academic MVP. Users register, list auctions, bid; an explainable detector flags unusual bidding for **human review** (a flag is a warning, never proof of fraud, and never bans anyone automatically).
 
