@@ -1,0 +1,296 @@
+{
+  "sprints": [
+    {
+      "id": "sprint-1",
+      "name": "Sprint 1 - Planning & source",
+      "goal": "Work is planned in live Jira and every change goes through a reviewed pull request."
+    },
+    {
+      "id": "sprint-2",
+      "name": "Sprint 2 - CI and testing",
+      "goal": "Every change is checked automatically and linked to its work item."
+    },
+    {
+      "id": "sprint-3",
+      "name": "Sprint 3 - Delivery",
+      "goal": "The full system is packaged, published and released only after the pipeline passes."
+    }
+  ],
+  "epics": [
+    {
+      "id": "e1",
+      "summary": "Agile Project Planning",
+      "description": "Jira project, backlog and sprint structure.",
+      "stories": [
+        {
+          "id": "backlog",
+          "summary": "As a team member, I want a Jira backlog so that work is organised",
+          "description": "Replace the simulated Jira screens with a live project.",
+          "acceptance": [
+            "Epics and prioritised stories are listed in Jira",
+            "Unfinished work is grouped into sprints"
+          ],
+          "sprint": "sprint-1"
+        },
+        {
+          "id": "sprint-data",
+          "summary": "As a team member, I want progress visible in Jira",
+          "description": "Run the sprints on the board so that the burndown and velocity reports show real data.",
+          "acceptance": [
+            "Sprint 1 is started and completed on the board",
+            "Reports use recorded sprint data, not example figures"
+          ],
+          "sprint": "sprint-1"
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "summary": "Version Control Management",
+      "description": "Git repository and branching workflow.",
+      "stories": [
+        {
+          "id": "repo",
+          "summary": "As a developer, I want to store code in GitHub so that changes are versioned",
+          "description": "Repository with the client, server, research and docs folders.",
+          "acceptance": [
+            "Code and history are on GitHub"
+          ],
+          "evidence": "github.com/Raheel-Techz-Life/SE, commit e0eab21"
+        },
+        {
+          "id": "pr-flow",
+          "summary": "As a developer, I want changes reviewed through pull requests",
+          "description": "Commits so far went straight to main.",
+          "acceptance": [
+            "main is protected and requires a pull request",
+            "The CI checks are required before merging"
+          ],
+          "sprint": "sprint-1"
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "summary": "Continuous Integration",
+      "description": "Automated build pipeline.",
+      "stories": [
+        {
+          "id": "ci",
+          "summary": "As a developer, I want commits to trigger CI",
+          "description": "GitHub Actions builds and checks every push and pull request.",
+          "acceptance": [
+            "A push starts the pipeline",
+            "A failing job fails the run"
+          ],
+          "evidence": "commit ca2410f, first passing pipeline run"
+        },
+        {
+          "id": "jira-link",
+          "summary": "As a developer, I want work items updated by the pipeline",
+          "description": "The pipeline comments on and moves the Jira items named in pull requests and commits.",
+          "acceptance": [
+            "A pull request without a Jira key fails its check",
+            "Opening a pull request moves the item to In Progress",
+            "A passing pipeline on main moves it to Done"
+          ],
+          "sprint": "sprint-2"
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "summary": "Automated Testing",
+      "description": "Test stages and result reporting.",
+      "stories": [
+        {
+          "id": "tests",
+          "summary": "As a tester, I want automated tests to run in CI",
+          "description": "Server, client and research checks run in parallel jobs.",
+          "acceptance": [
+            "38 server tests run on every change",
+            "Simultaneous bidding is covered"
+          ],
+          "evidence": "commits 231c27d and ca2410f"
+        },
+        {
+          "id": "smoke",
+          "summary": "As a tester, I want the packaged system smoke-tested",
+          "description": "Start the built images together and bid through the real web server.",
+          "acceptance": [
+            "A bid is accepted and reaches a live viewer",
+            "A failed smoke test stops publishing"
+          ],
+          "sprint": "sprint-2"
+        },
+        {
+          "id": "e2e",
+          "summary": "As a tester, I want automated browser tests",
+          "description": "The interface has only been checked by hand.",
+          "acceptance": [
+            "Bidding, the outbid alert and auction closing are covered",
+            "The tests run in CI"
+          ],
+          "sprint": "sprint-2"
+        }
+      ]
+    },
+    {
+      "id": "e5",
+      "summary": "Containerisation",
+      "description": "Docker images and registry.",
+      "stories": [
+        {
+          "id": "images",
+          "summary": "As a developer, I want an application image built with Docker",
+          "description": "Images for the API and the web interface, run together with MongoDB by Docker Compose.",
+          "acceptance": [
+            "docker compose up starts the full system",
+            "The API does not run as root"
+          ],
+          "sprint": "sprint-3"
+        },
+        {
+          "id": "registry",
+          "summary": "As a release manager, I want tested images published",
+          "description": "Publish to GitHub Container Registry.",
+          "acceptance": [
+            "Images are tagged with the source commit",
+            "Only images that passed the smoke test are published"
+          ],
+          "sprint": "sprint-3"
+        }
+      ]
+    },
+    {
+      "id": "e6",
+      "summary": "Continuous Delivery and Deployment",
+      "description": "Release workflow and checks.",
+      "stories": [
+        {
+          "id": "web-host",
+          "summary": "As a visitor, I want the web interface hosted",
+          "description": "Vercel builds and serves the interface.",
+          "acceptance": [
+            "The site is reachable"
+          ],
+          "evidence": "bidshieldse.vercel.app"
+        },
+        {
+          "id": "release-gate",
+          "summary": "As a release manager, I want a controlled deployment process",
+          "description": "Vercel currently publishes without waiting for tests.",
+          "acceptance": [
+            "The site is released only after the pipeline passes",
+            "A person approves the release",
+            "Rollback steps are documented"
+          ],
+          "sprint": "sprint-3"
+        },
+        {
+          "id": "deploy-api",
+          "summary": "As a release manager, I want the server and database deployed",
+          "description": "The hosted site is a browser demonstration without a server.",
+          "acceptance": [
+            "The published images run on a host with HTTPS",
+            "The smoke test passes against a staging copy"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e7",
+      "summary": "Monitoring, Security and Documentation",
+      "description": "Risk controls, monitoring and the final report.",
+      "stories": [
+        {
+          "id": "dep-scan",
+          "summary": "As a developer, I want vulnerable dependencies caught",
+          "description": "Audit runtime dependencies in CI and propose updates automatically.",
+          "acceptance": [
+            "High or critical advisories fail the pipeline",
+            "Update pull requests are raised every week"
+          ],
+          "sprint": "sprint-3"
+        },
+        {
+          "id": "report",
+          "summary": "As a team member, I want the report to match what is built",
+          "description": "The report describes Jira as simulated and Docker as proposed.",
+          "acceptance": [
+            "Simulated screens are replaced with real ones",
+            "Table 7.1 shows the present status"
+          ],
+          "sprint": "sprint-3"
+        },
+        {
+          "id": "monitoring",
+          "summary": "As a release manager, I want to know when the site is down",
+          "description": "Uptime check and alert on the health endpoint of the deployed server.",
+          "acceptance": [
+            "An outage sends an alert"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e8",
+      "summary": "BidShield Auction Application",
+      "description": "Accounts, listings, bid engine, live updates and risk review.",
+      "stories": [
+        {
+          "id": "listing",
+          "summary": "As a seller, I want to list an item with a price and closing time",
+          "description": "Part of the BidShield auction application.",
+          "acceptance": [
+            "The item appears in the catalogue and closes on time"
+          ],
+          "evidence": "commit e0eab21"
+        },
+        {
+          "id": "fair-bids",
+          "summary": "As a bidder, I want my bid checked against the live price so that the result is fair",
+          "description": "Part of the BidShield auction application.",
+          "acceptance": [
+            "Only one bid is accepted at each price"
+          ],
+          "evidence": "commit 231c27d, server/tests/concurrency.test.ts"
+        },
+        {
+          "id": "outbid",
+          "summary": "As a bidder, I want to know when I am outbid so that I can respond",
+          "description": "Part of the BidShield auction application.",
+          "acceptance": [
+            "An alert shows the new minimum bid without a refresh"
+          ],
+          "evidence": "commit 231c27d"
+        },
+        {
+          "id": "risk",
+          "summary": "As an administrator, I want to see why an auction was flagged",
+          "description": "Part of the BidShield auction application.",
+          "acceptance": [
+            "The score, reason and review decision are shown"
+          ],
+          "evidence": "commit e0eab21"
+        },
+        {
+          "id": "reset",
+          "summary": "As a user, I want to reset a forgotten password",
+          "description": "Password reset and email verification are missing.",
+          "acceptance": [
+            "A reset link works once and expires"
+          ]
+        },
+        {
+          "id": "scale",
+          "summary": "As a release manager, I want live updates to work across several servers",
+          "description": "Live updates use one process; a shared message service such as Redis is needed.",
+          "acceptance": [
+            "Viewers on two API instances see the same bids"
+          ]
+        }
+      ]
+    }
+  ]
+}

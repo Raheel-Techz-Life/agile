@@ -4,7 +4,16 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the older run. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
+  # ---- Build and test
   server:
     runs-on: ubuntu-latest
     defaults:
@@ -18,6 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - name: Cache MongoDB binary
         uses: actions/cache@v4
@@ -39,6 +49,7 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
 
   research:
@@ -55,3 +66,77 @@ jobs:
           cache-dependency-path: research/requirements.txt
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
+
+  # ---- Package, verify, publish: the images that are pushed are the ones that were tested
+  package:
+    needs: [server, client, research]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare settings
+        run: |
+          echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV" # throwaway, for this run only
+      - run: docker compose build
+      - run: docker compose up --detach --no-build --wait --wait-timeout 120
+      - name: Smoke test the running system
+        run: node scripts/smoke.mjs http://localhost:8080
+      - name: Container logs
+        if: failure()
+        run: docker compose ps --all && docker compose logs --no-color
+      - name: Publish to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for name in api web; do
+            docker tag "$IMAGE_PREFIX-$name:$IMAGE_TAG" "$IMAGE_PREFIX-$name:latest"
+            docker push "$IMAGE_PREFIX-$name:$IMAGE_TAG"
+            docker push "$IMAGE_PREFIX-$name:latest"
+          done
+
+  # ---- Report the result on main back to Jira
+  jira-result:
+    needs: [server, client, research, package]
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    env:
+      JIRA_PROJECT_KEY: ${{ vars.JIRA_PROJECT_KEY }}
+      JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+      OUTCOME: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 'failed' || 'passed' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Update work items
+        if: env.JIRA_API_TOKEN != ''
+        run: node jira/jira.mjs sync "$OUTCOME"
+
+  # ---- Release: after everything passed and a person approved it in the "production" environment,
+  # move the release branch to this commit. Vercel publishes that branch. Off until ENABLE_RELEASE is set (docs/DEVOPS.md).
+  release:
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_RELEASE == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://bidshieldse.vercel.app
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git push origin HEAD:refs/heads/release # refused if a newer commit was already released

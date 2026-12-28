@@ -31,8 +31,9 @@ If the site is hosted without the API (for example on Vercel), it switches to a 
 client/    React app (Vite dev server proxies /api to :4000)
 server/    Express API, models, bid engine, detector, tests
 research/  synthetic data, evaluation, baseline, results, report
-docs/      SRS, SDD, THREAT_MODEL, TEST_REPORT
-scripts/   start-virtual-mongo.sh (Linux)
+docs/      SRS, SDD, THREAT_MODEL, TEST_REPORT, DEVOPS
+jira/      backlog and Jira automation
+scripts/   smoke test, start-virtual-mongo.sh (Linux)
 ```
 
 ## Run it
@@ -64,7 +65,7 @@ scripts/   start-virtual-mongo.sh (Linux)
 ## Tests
 - Server: `cd server && npm test` (Vitest + Supertest, 38 tests including a concurrency suite). Starts its own throwaway in-memory MongoDB, so no database setup is needed. To run against another server set `TEST_MONGO_URI` (the database in that URI is **dropped**).
 - Client: `cd client && npm run build` (type check + production build).
-- CI: `.github/workflows/ci.yml` runs all three suites on every push and pull request.
+- CI: `.github/workflows/ci.yml` runs all three suites on every push and pull request, then builds the Docker images, starts the full system and smoke-tests it. Jira setup, Docker and releases: `docs/DEVOPS.md`.
 - Research: `cd research && python -m venv .venv && .venv/bin/pip install -r requirements.txt` (Windows: `.venv\Scripts\pip`), then `python generate_data.py && python evaluate.py && python -m pytest -q`.
 - Results and caveats: `docs/TEST_REPORT.md`, `research/RESEARCH_REPORT.md`.
 

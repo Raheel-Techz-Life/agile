@@ -1,0 +1,31 @@
+name: Jira
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited] # edited: re-check when the title is corrected
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jira-${{ github.event.pull_request.number }}
+
+jobs:
+  # ---- Plan: every pull request names its Jira work item
+  jira-key:
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    env:
+      JIRA_PROJECT_KEY: ${{ vars.JIRA_PROJECT_KEY }}
+      JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+      JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+      JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test jira/jira.test.mjs
+      - run: node jira/jira.mjs check-pr
+      - name: Move work items to In Progress
+        if: env.JIRA_API_TOKEN != ''
+        run: node jira/jira.mjs sync pr

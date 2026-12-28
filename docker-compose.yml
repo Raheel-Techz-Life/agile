@@ -1,0 +1,36 @@
+# Full BidShield system: database, API and web interface on http://localhost:8080
+#   JWT_SECRET (32+ characters) is required. See docs/DEVOPS.md.
+name: bidshield
+services:
+  mongo:
+    image: mongo:8.0
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    image: ${IMAGE_PREFIX:-bidshield}-api:${IMAGE_TAG:-local}
+    build: ./server
+    environment:
+      MONGO_URI: mongodb://mongo:27017/bidshield
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to a random string of at least 32 characters}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:8080}
+      TRUST_PROXY: "1"
+    depends_on:
+      mongo: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    image: ${IMAGE_PREFIX:-bidshield}-web:${IMAGE_TAG:-local}
+    build: ./client
+    ports: ["8080:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
